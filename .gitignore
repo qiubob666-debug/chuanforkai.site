@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Database (auto-generated on first run)
+db/amazon.db
+
+# Logs
+logs/*.log
+
+# Upload temp files
+logs/upload_*.xlsx
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Build artifacts
+*.pyc
+__pycache__/

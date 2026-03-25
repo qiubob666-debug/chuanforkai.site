@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amazon US · BI 分析平台</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────────── -->
+<header class="header">
+  <div class="header-logo">
+    <span class="logo-icon">📊</span>
+    <span class="logo-text">Amazon US · BI 分析平台</span>
+  </div>
+  <div class="header-actions">
+    <button id="import-btn" class="btn btn-outline">⬆ 导入数据</button>
+    <button id="export-csv-btn" class="btn btn-outline">⬇ 导出 CSV</button>
+    <button id="export-report-btn" class="btn btn-primary">📄 生成报告</button>
+  </div>
+</header>
+
+<!-- ── Time Range Slider ───────────────────────────────────────────────────── -->
+<section class="section-card">
+  <div class="time-range-row">
+    <span class="time-label">📅 时间范围</span>
+    <span id="start-label" class="time-badge">2024-03</span>
+    <div class="slider-track-wrap">
+      <div id="slider-fill" class="slider-fill"></div>
+      <input type="range" id="slider-start" class="range-input" min="0" max="24" value="0">
+      <input type="range" id="slider-end"   class="range-input" min="0" max="24" value="24">
+    </div>
+    <span id="end-label" class="time-badge">2026-03</span>
+    <span id="month-count" class="time-meta">共 25 个月</span>
+    <button id="reset-range-btn" class="btn btn-sm">重置</button>
+  </div>
+</section>
+
+<!-- ── KPI Cards ──────────────────────────────────────────────────────────── -->
+<section class="kpi-grid" id="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">月均总销售额</div>
+    <div class="kpi-value" id="kpi-revenue">—</div>
+    <div class="kpi-desc">所选区间内各产品月均之和</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">月均总销量</div>
+    <div class="kpi-value kpi-green" id="kpi-volume">—</div>
+    <div class="kpi-desc">所选区间内各产品月均之和</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">加权平均价格</div>
+    <div class="kpi-value kpi-yellow" id="kpi-price">—</div>
+    <div class="kpi-desc">按销售额加权计算</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">活跃产品数</div>
+    <div class="kpi-value kpi-purple" id="kpi-products">—</div>
+    <div class="kpi-desc">有销售记录的产品</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">TOP3 市场集中度</div>
+    <div class="kpi-value kpi-cyan" id="kpi-concentration">—</div>
+    <div class="kpi-desc">前3产品占总销售额比例</div>
+  </div>
+</section>
+
+<!-- ── Grade Overview Bar ─────────────────────────────────────────────────── -->
+<section class="section-card grade-overview-bar">
+  <span class="grade-overview-label">产品分级概览：</span>
+  <span class="grade-badge grade-blockbuster">🏆 爆款 <strong id="cnt-blockbuster">—</strong></span>
+  <span class="grade-badge grade-top">⭐ 头部 <strong id="cnt-top">—</strong></span>
+  <span class="grade-badge grade-normal">📦 普通 <strong id="cnt-normal">—</strong></span>
+  <span class="grade-badge grade-slow">🔴 滞销 <strong id="cnt-slow">—</strong></span>
+  <span class="grade-sep">|</span>
+  <span class="grade-badge grade-rocket">🚀 急速增长 <strong id="cnt-rocket">—</strong></span>
+  <span class="grade-badge grade-growth">📈 稳定增长 <strong id="cnt-growth">—</strong></span>
+  <span class="grade-badge grade-stable">➡ 平稳 <strong id="cnt-stable">—</strong></span>
+  <span class="grade-badge grade-decline">📉 下滑 <strong id="cnt-decline">—</strong></span>
+  <span class="grade-badge grade-crash">⚠ 急速下滑 <strong id="cnt-crash">—</strong></span>
+</section>
+
+<!-- ── Threshold Panel ────────────────────────────────────────────────────── -->
+<section class="section-card threshold-section">
+  <div id="threshold-toggle" class="threshold-toggle">
+    <span>⚙ 分级临界值配置</span>
+    <span id="threshold-arrow">▼</span>
+  </div>
+  <div id="threshold-panel" class="threshold-panel" style="display:none">
+    <div class="preset-row">
+      <span class="preset-label">预设方案：</span>
+      <button class="preset-btn" data-preset="conservative">保守模式</button>
+      <button class="preset-btn active" data-preset="standard">标准模式</button>
+      <button class="preset-btn" data-preset="aggressive">激进模式</button>
+      <button class="preset-btn" data-preset="custom">自定义</button>
+    </div>
+    <div id="preset-desc" class="preset-desc">平衡的分级标准，适合大多数品类</div>
+
+    <!-- Statistics display -->
+    <div class="stats-row" id="stats-row">
+      <div class="stat-chip">均值 <span id="stat-mean">—</span></div>
+      <div class="stat-chip">中位数 <span id="stat-median">—</span></div>
+      <div class="stat-chip">Q1 <span id="stat-q1">—</span></div>
+      <div class="stat-chip">Q3 <span id="stat-q3">—</span></div>
+      <div class="stat-chip">Q90 <span id="stat-q90">—</span></div>
+      <div class="stat-chip">标准差 <span id="stat-std">—</span></div>
+    </div>
+
+    <!-- Threshold sliders (shown in custom mode) -->
+    <div id="custom-sliders" class="custom-sliders" style="display:none">
+      <div class="slider-group">
+        <label>🏆 爆款门槛（Q3 倍数）<span id="lbl-blockbuster">2.0×</span></label>
+        <div class="th-hint" id="hint-blockbuster">月均销售额 ≥ Q3 × 2.0</div>
+        <input type="range" id="th-blockbuster" min="1" max="5" step="0.1" value="2.0">
+      </div>
+      <div class="slider-group">
+        <label>⭐ 头部门槛（Q3 倍数）<span id="lbl-top">1.0×</span></label>
+        <div class="th-hint" id="hint-top">月均销售额 ≥ Q3 × 1.0</div>
+        <input type="range" id="th-top" min="0.5" max="3" step="0.1" value="1.0">
+      </div>
+      <div class="slider-group">
+        <label>📦 普通门槛（Q1 倍数）<span id="lbl-normal">0.25×</span></label>
+        <div class="th-hint" id="hint-normal">月均销售额 ≥ Q1 × 0.25</div>
+        <input type="range" id="th-normal" min="0.05" max="1" step="0.05" value="0.25">
+      </div>
+      <div class="slider-group">
+        <label>🚀 急速增长阈值 <span id="lbl-fast-growth">5.0%/月</span></label>
+        <input type="range" id="th-fast-growth" min="2" max="15" step="0.5" value="5.0">
+      </div>
+      <div class="slider-group">
+        <label>📈 稳定增长阈值 <span id="lbl-growth">1.0%/月</span></label>
+        <input type="range" id="th-growth" min="0.5" max="5" step="0.5" value="1.0">
+      </div>
+      <div class="slider-group">
+        <label>📉 下滑阈值 <span id="lbl-decline">-3.0%/月</span></label>
+        <input type="range" id="th-decline" min="-10" max="-1" step="0.5" value="-3.0">
+      </div>
+      <button id="apply-custom-btn" class="btn btn-primary" style="margin-top:12px">应用自定义配置</button>
+    </div>
+  </div>
+</section>
+
+<!-- ── Charts Section ─────────────────────────────────────────────────────── -->
+<section class="section-card chart-section">
+  <div class="chart-header">
+    <span class="chart-title">可视化分析</span>
+    <div class="chart-tabs">
+      <button class="tab-btn active" data-tab="scatter">⚬ 散点气泡图</button>
+      <button class="tab-btn" data-tab="bar">▦ 销售额排名</button>
+      <button class="tab-btn" data-tab="pie">◑ 销售额占比</button>
+      <button class="tab-btn" data-tab="trend">∿ 月度趋势</button>
+    </div>
+    <div class="color-mode-switch" id="color-mode-switch" style="display:none">
+      <span class="color-mode-label">着色方式：</span>
+      <button class="mode-btn active" data-mode="grade">产品等级</button>
+      <button class="mode-btn" data-mode="trend">增长趋势</button>
+    </div>
+  </div>
+
+  <!-- Scatter legend -->
+  <div id="scatter-legend" class="scatter-legend">
+    <div class="legend-group" id="legend-grade">
+      <span class="legend-title">产品等级</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>爆款 <strong id="lg-blockbuster">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>头部 <strong id="lg-top">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#64748b"></span>普通 <strong id="lg-normal">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>滞销 <strong id="lg-slow">—</strong></span>
+    </div>
+    <div class="legend-group" id="legend-trend" style="display:none">
+      <span class="legend-title">增长趋势</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>急速增长 <strong id="lg-rocket">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#06b6d4"></span>稳定增长 <strong id="lg-growth">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#94a3b8"></span>平稳 <strong id="lg-stable">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>下滑 <strong id="lg-decline">—</strong></span>
+      <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>急速下滑 <strong id="lg-crash">—</strong></span>
+    </div>
+  </div>
+
+  <div class="chart-desc" id="chart-desc">
+    X轴：月均价格 &nbsp;|&nbsp; Y轴：月均销量 &nbsp;|&nbsp; 气泡大小：月均销售额 &nbsp;|&nbsp;
+    <span style="color:#3b82f6">悬停查看详情 · 点击跳转 Amazon</span>
+  </div>
+
+  <!-- Chart canvases -->
+  <div class="chart-wrap">
+    <canvas id="chart-scatter" style="display:block"></canvas>
+    <canvas id="chart-bar"     style="display:none"></canvas>
+    <canvas id="chart-pie"     style="display:none"></canvas>
+    <canvas id="chart-trend"   style="display:none"></canvas>
+  </div>
+</section>
+
+<!-- ── Product Table ──────────────────────────────────────────────────────── -->
+<section class="section-card table-section">
+  <div class="table-header">
+    <span class="table-title">产品明细列表</span>
+    <div class="table-controls">
+      <span>每页</span>
+      <select id="page-size-select">
+        <option value="15" selected>15</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+      </select>
+      <span>条</span>
+      <input type="text" id="search-input" placeholder="支持模糊搜索" class="search-input">
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="product-table">
+      <thead>
+        <tr>
+          <th>图片</th>
+          <th class="sortable" data-sort="asin">ASIN</th>
+          <th>商品标题</th>
+          <th class="sortable active-sort" data-sort="avg_revenue">月均销售额 ↓</th>
+          <th class="sortable" data-sort="avg_volume">月均销量</th>
+          <th class="sortable" data-sort="avg_price">月均价格</th>
+          <th>销量趋势</th>
+          <th>等级 / 趋势</th>
+        </tr>
+      </thead>
+      <tbody id="product-tbody">
+        <tr><td colspan="8" class="loading-cell">加载中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</section>
+
+<!-- ── Tooltip ────────────────────────────────────────────────────────────── -->
+<div id="chart-tooltip" class="chart-tooltip" style="display:none">
+  <div class="tt-header">
+    <a id="tt-asin-link" href="#" target="_blank" class="tt-asin">—</a>
+    <div class="tt-badges">
+      <span id="tt-grade-badge" class="tt-badge">—</span>
+      <span id="tt-trend-badge" class="tt-badge">—</span>
+    </div>
+  </div>
+  <div id="tt-title" class="tt-title">—</div>
+  <div class="tt-metrics">
+    <div class="tt-metric"><span class="tt-metric-label">月均销量</span><span id="tt-volume" class="tt-metric-value">—</span></div>
+    <div class="tt-metric"><span class="tt-metric-label">月均销售额</span><span id="tt-revenue" class="tt-metric-value">—</span></div>
+    <div class="tt-metric"><span class="tt-metric-label">月均价格</span><span id="tt-price" class="tt-metric-value">—</span></div>
+    <div class="tt-metric"><span class="tt-metric-label">增长斜率</span><span id="tt-slope" class="tt-metric-value">—</span></div>
+    <div class="tt-metric"><span class="tt-metric-label">近3月环比</span><span id="tt-mom" class="tt-metric-value">—</span></div>
+    <div class="tt-metric"><span class="tt-metric-label">销售额分位</span><span id="tt-percentile" class="tt-metric-value">—</span></div>
+  </div>
+  <div class="tt-judge" id="tt-judge">—</div>
+  <div class="tt-spark-wrap">
+    <div class="tt-spark-label">月度销售额趋势</div>
+    <canvas id="tt-spark" width="220" height="55"></canvas>
+  </div>
+</div>
+
+<!-- ── Import Modal ───────────────────────────────────────────────────────── -->
+<div id="import-modal-bg" class="modal-bg" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span>⬆ 导入数据</span>
+      <button id="import-modal-close" class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="import-drop-zone" class="drop-zone">
+        <div class="drop-icon">📂</div>
+        <div class="drop-text">拖拽 Excel 文件到此处，或点击选择文件</div>
+        <div class="drop-hint">支持 .xlsx / .xls 格式，最大 50MB</div>
+        <input type="file" id="import-file-input" accept=".xlsx,.xls" style="display:none">
+      </div>
+      <div id="import-progress-wrap" class="import-progress-wrap" style="display:none">
+        <div class="import-progress-bar"><div id="import-progress-fill" class="import-progress-fill"></div></div>
+        <div id="import-progress-text" class="import-progress-text">处理中...</div>
+      </div>
+      <div id="import-result" class="import-result" style="display:none"></div>
+      <div id="import-db-status" class="import-db-status">
+        <div class="db-status-title">当前数据库状态</div>
+        <div id="db-status-content">加载中...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ──────────────────────────────────────────────────────────────── -->
+<div id="toast" class="toast" style="display:none"></div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>
